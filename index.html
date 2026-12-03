@@ -1,0 +1,45 @@
+<!doctype html>
+<html data-pages lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="One table, many stories. Create a room, invite friends with a code, and play five classic board games together at Ruang Papan.">
+  <title>Ruang Papan — Board Game Club</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='12' fill='%2350344c'/%3E%3Cg fill='%23f8edd3'%3E%3Crect x='9' y='9' width='13' height='13' rx='4'/%3E%3Ccircle cx='32' cy='15.5' r='6.5'/%3E%3Ccircle cx='15.5' cy='32' r='6.5'/%3E%3Crect x='26' y='26' width='13' height='13' rx='4'/%3E%3C/g%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="mast"><div class="wrap mast-inner">
+    <a class="brand" href="#" id="brand" aria-label="Ruang Papan, home"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Ruang Papan<span class="brand-dot">.</span></a>
+    <nav class="main-nav" aria-label="Main navigation"><a class="nav-active" href="#koleksi" id="nav-collection">Game collection</a><button type="button" data-help>How to play</button></nav>
+    <button type="button" id="header-join" class="btn btn-outline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M14 4h5v16h-5M3 12h12m-5-5 5 5-5 5"/></svg>Join room</button>
+    <span id="room-badge" class="room-badge" hidden>Room active</span>
+  </div></header>
+  <main id="main" class="wrap" tabindex="-1">
+    <div id="home">
+      <div id="resume" hidden></div>
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy"><p class="eyebrow hero-kicker"><span></span> Board game club</p><h1 id="hero-title">One table,<br><em>many stories.</em></h1>
+          <p class="hero-deck">Five classic games, one place to get together. Invite your friends and make your first move.</p>
+          <a class="btn btn-cream" href="#koleksi">Explore games <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v15m-6-6 6 6 6-6"/></svg></a>
+        </div>
+        <div class="hero-art" id="hero-art" aria-hidden="true"></div>
+        <span class="hero-edition" aria-hidden="true">FIG. 01 &nbsp; / &nbsp; CLASSIC TABLE</span>
+      </section>
+      <section id="koleksi" class="collection" aria-labelledby="collection-title">
+        <div class="section-heading"><div><p class="eyebrow overline"><span></span> Game shelf</p><h2 id="collection-title">Game collection</h2></div>
+          <span class="collection-count"><span class="tiny-grid" aria-hidden="true"></span> 05 games</span></div>
+        <div class="shelf" id="shelf"></div>
+      </section>
+      <noscript><p>Enable JavaScript to create a room and play with friends.</p></noscript>
+    </div>
+    <section id="room" class="room" aria-label="Game room" hidden></section>
+  </main>
+  <footer><div class="wrap footer-inner"><span>Ruang Papan<span class="brand-dot">.</span></span><small>Digital board game club</small><button type="button" data-help>Game guide <span aria-hidden="true">↗</span></button></div></footer>
+  <dialog id="dialog" aria-labelledby="dialog-title"><div id="dialog-inner"></div></dialog>
+  <div id="notice" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+</body>
+</html>
