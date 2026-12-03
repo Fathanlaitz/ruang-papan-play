@@ -150,6 +150,17 @@ function chooseGame(id) {
   }
   dialogInner.append(modes); modes.firstChild.focus();
 }
+async function loadLocalEngine() {
+  let timer;
+  try {
+    return await Promise.race([
+      import('./runtime/local.js?v=4db565a307d8'),
+      new Promise((_, reject)=>{timer=setTimeout(reject,12000);})
+    ]);
+  } catch {
+    throw new Error('Could not load the game. Check your connection, then reload the page and try again.');
+  } finally {clearTimeout(timer);}
+}
 function localEntry(id,mode) {
   const bot=mode==='bot';
   openDialog(bot?'Vs. bot':'Same device',games[id].title,bot && id==='ular'?'Everyone has the same odds. The dice decide every move.':'Choose who will play.');
@@ -178,15 +189,19 @@ function localEntry(id,mode) {
     e.preventDefault(); if(entryBusy) return;
     const players=fields.slice(0,activeCount()).map(x=>x.input.value.trim());
     const close=$('.dialog-close',dialogInner);
-    entryBusy=true; start.disabled=close.disabled=true; form.inert=true; error.hidden=true;
+    entryBusy=true; close.disabled=true; error.hidden=true;
+    for(const control of form.elements) control.disabled=true;
+    start.textContent='Starting game…';
     try {
-      const {createMatch}=await import('./runtime/local.js');
+      const {createMatch}=await loadLocalEngine();
       const local=createMatch(id,mode,players,difficulty?.value);
       store('localStorage',nameKey,players[0]); dialog.close(); connect({local});
     } catch(err) {
       error.textContent=err.message; error.hidden=false;
     } finally {
-      entryBusy=false; start.disabled=close.disabled=false; form.inert=false;
+      entryBusy=false; close.disabled=false;
+      for(const control of form.elements) control.disabled=false;
+      start.textContent='Start game';
     }
   };
 }
@@ -220,8 +235,13 @@ $('#header-join').onclick=()=>entry('join');
 
 const pagesMode = document.documentElement.hasAttribute('data-pages');
 async function api(op,data,session) {
-  if(session?.local) return session.local.request(op,data);
-  if(pagesMode) return (await import('./runtime/online.js')).api(op,data,session);
+  if(session?.local) {
+    if(session.local.loadWords && (op==='bot' || (op==='act' && data.action?.type==='play'))) {
+      await session.local.loadWords();
+    }
+    return session.local.request(op,data);
+  }
+  if(pagesMode) return (await import('./runtime/online.js?v=57c0fd82de7e')).api(op,data,session);
   const headers={}; if(session) headers.Authorization=`Bearer ${session.token}`;
   const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),10000);
   try {
