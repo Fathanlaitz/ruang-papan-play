@@ -1,6 +1,62 @@
-.ular-layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(13rem,1fr);gap:clamp(.8rem,2vw,1.6rem);align-items:start;color:#362d32}
-.ular-board{overflow:hidden;border-radius:1rem;background:#fff7e7;border:1px solid #d9c8af;padding:clamp(.25rem,1vw,.7rem);box-shadow:inset 0 0 0 3px #fffaf1}
-.ular-board svg{display:block;width:100%;height:auto}.ular-number{fill:#4b433d;font:bold 12px system-ui,sans-serif;paint-order:stroke;stroke:#fff4df;stroke-width:2px}.ular-token-label{fill:white;font:bold 10px system-ui,sans-serif}.ular-dock{fill:#775d4b;font:700 12px system-ui,sans-serif;letter-spacing:2px}
-.ular-side{min-width:0;overflow-wrap:anywhere}.ular-side h3,.ular-side h4{margin:0 0 .55rem}.ular-eyebrow{font-size:.71rem;font-weight:750;letter-spacing:.14em;color:#825436;margin:.2rem 0 .5rem}.ular-roll{display:flex;align-items:center;gap:.7rem}.ular-die{width:3rem;height:3rem;display:grid;place-content:center;color:#603855;font:2.8rem/1 'Segoe UI Symbol',sans-serif}.ular-tumble{animation:ular-tumble .4s ease-out}.ular-note,.ular-rules p{font-size:.91rem;line-height:1.5;margin:.65rem 0}.ular-list{list-style:none;padding:0;margin:.9rem 0 1rem}.ular-list li{display:flex;align-items:center;gap:.5rem;padding:.4rem 0;border-bottom:1px solid #e6dcd2}.ular-marker{border-radius:50%;color:white;font:bold .7rem/1.45rem system-ui;text-align:center;width:1.45rem;flex:none}.ular-list strong{margin-left:auto;white-space:nowrap;font-size:.85rem}.ular-rules{background:#f6f0e7;border-radius:.75rem;padding:.85rem}.ular-rules p:last-child{margin-bottom:0}
-@keyframes ular-tumble{from{transform:rotate(-35deg) scale(.75)}to{transform:none}}@media(max-width:700px){.ular-layout{grid-template-columns:minmax(0,1fr)}}@media(prefers-reduced-motion:reduce){.ular-tumble{animation:none}}
-.ular-board .piece-draggable circle{stroke:#ffdf65;stroke-width:2.5}
+@import "./dice.css";
+
+.ular-layout {
+  --ular-accent: #ecbc8d;
+  --ular-grid: #282128;
+  --ular-cell-0: #493940;
+  --ular-cell-1: #3d343d;
+  --ular-cell-2: #4b3d35;
+  --ular-cell-3: #333f39;
+  --ular-finish: #755825;
+  --ular-number: #f7e9dd;
+  --ular-number-halo: #2c232b;
+  --ular-ladder: #daaf71;
+  --ular-snake: #72b7a3;
+  --ular-snake-head: #448f7b;
+  display:grid;
+  grid-template-columns:minmax(0,1.65fr) minmax(13rem,1fr);
+  gap:clamp(.8rem,2vw,1.6rem);
+  align-items:start;
+}
+.game-mount[data-theme="light"] .ular-layout {
+  --ular-accent: #825436;
+  --ular-grid: #fffbf0;
+  --ular-cell-0: #f6ecd9;
+  --ular-cell-1: #eadfcb;
+  --ular-cell-2: #f1e7d7;
+  --ular-cell-3: #e5e9d9;
+  --ular-finish: #e6c779;
+  --ular-number: #4b433d;
+  --ular-number-halo: #fff4df;
+  --ular-ladder: #8c672e;
+  --ular-snake: #438679;
+  --ular-snake-head: #347869;
+}
+.ular-board{overflow:hidden;border-radius:1rem;background:var(--bg);border:1px solid var(--rule);padding:clamp(.25rem,1vw,.7rem)}
+.ular-board svg{display:block;width:100%;height:auto}
+.ular-square{stroke:var(--ular-grid);stroke-width:1.3}
+.ular-tile-0{fill:var(--ular-cell-0)}
+.ular-tile-1{fill:var(--ular-cell-1)}
+.ular-tile-2{fill:var(--ular-cell-2)}
+.ular-tile-3{fill:var(--ular-cell-3)}
+.ular-finish{fill:var(--ular-finish)}
+.ular-ladder{stroke:var(--ular-ladder)}
+.ular-snake-stroke{stroke:var(--ular-snake)}
+.ular-snake-head{fill:var(--ular-snake-head)}
+.ular-number{fill:var(--ular-number);font:bold 11px system-ui,sans-serif;paint-order:stroke;stroke:var(--ular-number-halo);stroke-width:2px}
+.ular-token-label{fill:white;font:bold 10px system-ui,sans-serif;pointer-events:none}
+.ular-dock{fill:var(--ular-accent);font:700 12px system-ui,sans-serif;letter-spacing:2px}
+.ular-pawn-outline{stroke:#fff7ec;stroke-width:1.6;stroke-linejoin:round}
+.ular-board .piece-draggable .ular-pawn-outline{stroke:#ffdf65;stroke-width:2.3}
+.ular-side{min-width:0;overflow-wrap:anywhere}
+.ular-side h3,.ular-side h4{margin:0 0 .55rem}
+.ular-eyebrow{font-size:.71rem;font-weight:750;letter-spacing:.14em;color:var(--ular-accent);margin:.2rem 0 .5rem}
+.ular-roll{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.ular-note,.ular-rules p{font-size:.91rem;line-height:1.5;margin:.65rem 0}
+.ular-list{list-style:none;padding:0;margin:.9rem 0 1rem}
+.ular-list li{display:flex;align-items:center;gap:.5rem;padding:.4rem 0;border-bottom:1px solid var(--rule)}
+.ular-marker{display:block;width:1.5rem;height:1.5rem;flex:none}
+.ular-list strong{margin-left:auto;white-space:nowrap;font-size:.85rem}
+.ular-rules{background:var(--surface);border-radius:.75rem;padding:.85rem}
+.ular-rules p:last-child{margin-bottom:0}
+@media(max-width:700px){.ular-layout{grid-template-columns:minmax(0,1fr)}}

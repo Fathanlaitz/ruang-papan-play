@@ -58,13 +58,13 @@ const arrow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
 const peopleIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a6 6 0 0 1 12 0v2m1-14a3 3 0 0 1 0 6m2 2c2 1 3 3 3 6"/></svg>';
 $('#hero-art').innerHTML = heroArt();
 Object.entries(games).forEach(([id,g],i) => {
-  const card=document.createElement('button'); card.className='game-card'; card.type='button'; card.setAttribute('aria-label',`Create a ${g.title} room`);
+  const card=document.createElement('button'); card.className='game-card'; card.type='button'; card.setAttribute('aria-label',`Play ${g.title}`);
   card.innerHTML=`<span class="cover" style="--paper:${g.paper};--cover-ink:${g.ink}"><span class="index">Nº 0${i+1}</span>${cover(id,g,i)}</span><span class="card-copy"><span class="category">${g.type}</span><strong>${g.title}</strong><span class="card-base"><span class="people">${peopleIcon} ${g.people} players</span><span class="card-go">${arrow}</span></span></span>`;
-  card.addEventListener('click',()=>entry('create',id)); $('#shelf').append(card);
+  card.addEventListener('click',()=>chooseGame(id)); $('#shelf').append(card);
 });
 
 const room = $('#room'), home = $('#home'), dialog = $('#dialog'), dialogInner = $('#dialog-inner');
-const activeKey = 'ruang-papan.session', nameKey = 'ruang-papan.name';
+const activeKey = 'ruang-papan.session', nameKey = 'ruang-papan.name', themeKey = 'ruang-papan.board-theme';
 function stored(area, key) {
   try { return JSON.parse(window[area].getItem(key)); } catch { return null; }
 }
@@ -74,6 +74,7 @@ function store(area, key, value) {
     else window[area].setItem(key,JSON.stringify(value));
   } catch { /* A restricted browser can still play in memory. */ }
 }
+let boardTheme = stored('localStorage',themeKey)==='light'?'light':'dark';
 function saved(area) {
   const s=stored(area,activeKey);
   return s && typeof s.token==='string' && typeof s.code==='string' ? s : null;
@@ -108,12 +109,12 @@ dialog.addEventListener('click',e=>{
   if(e.clientX<box.left || e.clientX>box.right || e.clientY<box.top || e.clientY>box.bottom) dialog.close();
 });
 function help() {
-  openDialog('Quick guide','How to play','Get from the game shelf to your first turn in three steps.');
+  openDialog('Quick guide','How to play','Pick a game from the shelf, then choose how to play.');
   const list=el('ol','help-steps');
   for(const [title,desc] of [
-    ['Choose a game','Select a game from the collection, enter your name, and create a private room.'],
-    ['Invite friends','Share the six-character code. Your friends select “Join room” and enter the code and their name.'],
-    ['Get ready in the lobby','Each player marks themselves ready. Once there are enough players, the host can start the game.']
+    ['Same device','Play around one screen. Take turns using the same device; Scrabble hides the rack between turns.'],
+    ['Vs. bot','Play solo against a bot on Easy, Medium, or Hard. Snakes and Ladders is entirely decided by the dice.'],
+    ['Online room','Create a private room and share its six-character code. Everyone marks themselves ready before the host starts.']
   ]) {const item=el('li'); item.append(el('strong','',title),el('p','',desc)); list.append(item);}
   dialogInner.append(list,button('Got it','btn btn-plum wide',()=>dialog.close()));
 }
@@ -122,6 +123,72 @@ function field(form,title,id,options) {
   const label=el('label','form-label',title); label.htmlFor=id;
   const input=el('input','field'); input.id=id; input.name=id; Object.assign(input,options);
   form.append(label,input); return input;
+}
+function options(values) {
+  const select=el('select','field');
+  for(const [value,label] of values) {
+    const option=el('option','',label); option.value=value; select.append(option);
+  }
+  return select;
+}
+function selectField(form,title,id,values) {
+  const label=el('label','form-label',title), select=options(values);
+  label.htmlFor=select.id=id; form.append(label,select);
+  return select;
+}
+function chooseGame(id) {
+  const g=games[id];
+  openDialog('Choose a play mode',g.title,g.pitch);
+  const modes=el('div','play-modes');
+  for(const [title,description,click] of [
+    ['Same device','Take turns on this screen. No room code needed.',()=>localEntry(id,'local')],
+    ['Vs. bot','Play solo and choose the bot’s difficulty.',()=>localEntry(id,'bot')],
+    ['Online room','Host a private table and invite friends by code.',()=>entry('create',id)]
+  ]) {
+    const control=button('','mode-choice',click);
+    control.append(el('strong','',title),el('span','',description)); modes.append(control);
+  }
+  dialogInner.append(modes); modes.firstChild.focus();
+}
+function localEntry(id,mode) {
+  const bot=mode==='bot';
+  openDialog(bot?'Vs. bot':'Same device',games[id].title,bot && id==='ular'?'Everyone has the same odds. The dice decide every move.':'Choose who will play.');
+  const form=el('form','entry-form');
+  const max=id==='chess'?2:4;
+  const count=!bot && max>2 ? selectField(form,'Players','local-count',[[2,'2 players'],[3,'3 players'],[4,'4 players']]) : null;
+  const difficulty=bot ? selectField(form,'Bot difficulty','bot-level',[['easy','Easy'],['medium','Medium'],['hard','Hard']]) : null;
+  if(difficulty) difficulty.value='medium';
+  const names=el('div','entry-form'), fields=[];
+  for(let i=0;i<(bot?1:max);i++) {
+    const group=el('div','entry-form');
+    const input=field(group,bot?'Your name':`Player ${i+1} name`,`local-name-${i}`,{
+      value:(i===0 && stored('localStorage',nameKey)) || `Player ${i+1}`,required:true,maxLength:32
+    });
+    fields.push({group,input});
+  }
+  const activeCount=()=>bot?1:Number(count?.value ?? 2);
+  const showNames=()=>names.replaceChildren(...fields.slice(0,activeCount()).map(x=>x.group));
+  if(count) count.onchange=showNames;
+  showNames();
+  const error=el('p','form-error'); error.setAttribute('role','alert'); error.hidden=true;
+  const start=el('button','btn btn-plum wide','Start game'); start.type='submit';
+  form.append(names,error,start,button('Back to play modes','text-button',()=>chooseGame(id)));
+  dialogInner.append(form); (difficulty ?? count ?? fields[0].input).focus();
+  form.onsubmit=async e=>{
+    e.preventDefault(); if(entryBusy) return;
+    const players=fields.slice(0,activeCount()).map(x=>x.input.value.trim());
+    const close=$('.dialog-close',dialogInner);
+    entryBusy=true; start.disabled=close.disabled=true; form.inert=true; error.hidden=true;
+    try {
+      const {createMatch}=await import('./runtime/local.js');
+      const local=createMatch(id,mode,players,difficulty?.value);
+      store('localStorage',nameKey,players[0]); dialog.close(); connect({local});
+    } catch(err) {
+      error.textContent=err.message; error.hidden=false;
+    } finally {
+      entryBusy=false; start.disabled=close.disabled=false; form.inert=false;
+    }
+  };
 }
 function entry(mode,id) {
   const creating=mode==='create', g=games[id];
@@ -153,7 +220,8 @@ $('#header-join').onclick=()=>entry('join');
 
 const pagesMode = document.documentElement.hasAttribute('data-pages');
 async function api(op,data,session) {
-  if (pagesMode) return (await import('./pages-api.js')).api(op,data,session);
+  if(session?.local) return session.local.request(op,data);
+  if(pagesMode) return (await import('./runtime/online.js')).api(op,data,session);
   const headers={}; if(session) headers.Authorization=`Bearer ${session.token}`;
   const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),10000);
   try {
@@ -170,7 +238,7 @@ async function api(op,data,session) {
 }
 let session=null, snapshot=null, signature='', pollTimer, readId=0, actionBusy=false, offline=false;
 let styleLink=null, styleGame=null;
-let renderKey;
+let renderKey, passedSeat, animationUntil=0;
 function resumeBanner() {
   const banner=$('#resume'), s=saved('localStorage'); banner.replaceChildren(); banner.hidden=!s;
   if(!s) return;
@@ -182,21 +250,31 @@ function roomMode(on) {
 $('#brand').onclick=e=>{e.preventDefault(); window.scrollTo({top:0,behavior:'instant'});};
 function disconnect() {
   const old=session; session=null; readId++; actionBusy=false; clearTimeout(pollTimer);
-  if(saved('localStorage')?.token===old?.token) store('localStorage',activeKey,null);
-  store('sessionStorage',activeKey,null); signature=''; snapshot=null; offline=false;
+  if(dialog.open) dialog.close();
+  if(!old.local) {
+    if(saved('localStorage')?.token===old.token) store('localStorage',activeKey,null);
+    store('sessionStorage',activeKey,null);
+  }
+  signature=''; snapshot=null; offline=false;
   room.replaceChildren(); home.classList.add('page-return'); roomMode(false); resumeBanner(); document.title='Ruang Papan — Board Game Club';
   styleLink?.remove(); styleLink=null; styleGame=null; window.scrollTo(0,0);
 }
 function connect(s) {
-  session=s; store('sessionStorage',activeKey,s); store('localStorage',activeKey,s);
-  renderKey={};
+  session=s;
+  if(!s.local) {
+    store('sessionStorage',activeKey,s); store('localStorage',activeKey,s);
+  }
+  renderKey={}; passedSeat=null; animationUntil=0;
+  $('#room-badge').textContent=s.local?'Table active':'Room active';
   offline=false; signature=''; snapshot=null; actionBusy=false; roomMode(true); window.scrollTo(0,0);
-  const loading=el('div','recover room-loading','Opening room…'); loading.setAttribute('role','status');
+  const loading=el('div','recover room-loading',s.local?'Setting up the board…':'Opening room…'); loading.setAttribute('role','status');
   room.replaceChildren(loading); poll();
 }
 async function poll() {
   clearTimeout(pollTimer);
   const s=session; if(!s || actionBusy) return;
+  const hold=animationUntil-performance.now();
+  if(hold>0) {pollTimer=setTimeout(poll,hold); return;}
   const ticket=++readId;
   try {
     const next=await api('state',null,s);
@@ -207,8 +285,9 @@ async function poll() {
       const changed=next.phase!==snapshot?.phase;
       const turnChanged=!changed && next.state?.turn!==snapshot?.state?.turn;
       if(changed && next.phase==='playing') renderKey={};
+      if(changed || turnChanged) passedSeat=null;
+      if(changed && next.phase==='waiting' && snapshot?.phase==='playing') notice('The match ended. Set up a new game in the lobby.');
       snapshot=next; signature=sig;
-      if(changed && dialog.open && dialog.dataset.leave==='yes') dialog.close();
       try {await renderRoom(next,changed,turnChanged);} catch {signature=''; throw new Error('Could not display the board. Try reloading the page.');}
     }
   } catch(err) {
@@ -217,21 +296,27 @@ async function poll() {
     offline=true;
     if(!$('#connection-note')) {
       const panel=el('div','connection-note'); panel.id='connection-note'; panel.setAttribute('role','status');
-      panel.append(el('span','',`${err.message} Your session is still saved.`),button('Try again','text-button',poll)); room.prepend(panel);
+      panel.append(el('span','',s.local?err.message:`${err.message} Your session is still saved.`),button('Try again','text-button',poll)); room.prepend(panel);
     }
   } finally {
-    if(ticket===readId && session===s) pollTimer=setTimeout(poll,offline?3000:1100);
+    if(ticket===readId && session===s) {
+      if(offline || !s.local) pollTimer=setTimeout(poll,offline?3000:1100);
+      else if(snapshot?.botTurn) pollTimer=setTimeout(()=>command('bot'),Math.max(420,animationUntil-performance.now()+150));
+    }
   }
 }
 document.addEventListener('visibilitychange',()=>{if(!document.hidden && session && !actionBusy) poll();});
 window.addEventListener('online',()=>{if(session && !actionBusy) poll();});
 async function command(op,extra={}) {
-  if(actionBusy || !session) return false;
+  if(actionBusy || !session || (op==='act' && animationUntil>performance.now())) return false;
   const s=session; actionBusy=true; readId++; clearTimeout(pollTimer);
   const busyArea=$('.room-content',room); if(busyArea) {busyArea.inert=true; busyArea.setAttribute('aria-busy','true');}
   try {
-    await api(op,{code:s.code,...extra},s);
-    if(op==='leave' && session===s) {disconnect(); notice('You left the room.');}
+    if(op==='leave' && s.local) {disconnect(); notice('You quit the game.');}
+    else {
+      await api(op,{code:s.code,...extra},s);
+      if(op==='leave' && session===s) {disconnect(); notice('You left the room.');}
+    }
     return true;
   } catch(err) {notice(err.message); return false;}
   finally {
@@ -240,11 +325,20 @@ async function command(op,extra={}) {
   }
 }
 function askLeave() {
-  openDialog('Private room','Leave the room?','Your seat will become available and your saved session will be removed.');
-  dialog.dataset.leave='yes';
-  const row=el('div','dialog-actions'); row.append(button('Stay here','btn btn-outline',()=>dialog.close()),button('Leave room','btn btn-plum',()=>{dialog.close(); command('leave');})); dialogInner.append(row);
+  const playing=snapshot?.phase==='playing', local=Boolean(session.local);
+  const title=playing?'Quit game?':'Leave the table?';
+  const description=playing ? (local?'Your current match will be lost.':'Leaving will end the current match for everyone.') : 'You’ll return to the game collection.';
+  openDialog('Confirmation · 1 of 2',title,description);
+  const row=el('div','dialog-actions');
+  const stay=button('Stay here','btn btn-outline',()=>dialog.close());
+  row.append(stay,button('Continue','btn btn-outline',()=>{
+    openDialog('Confirmation · 2 of 2','Are you sure?',description);
+    const actions=el('div','dialog-actions'), cancel=button('Cancel','btn btn-outline',()=>dialog.close());
+    actions.append(cancel,button(playing?'Quit game':'Leave table','btn btn-plum',()=>{
+      dialog.close(); command('leave');
+    })); dialogInner.append(actions); cancel.focus();
+  })); dialogInner.append(row); stay.focus();
 }
-dialog.addEventListener('close',()=>{delete dialog.dataset.leave;});
 async function copyCode(code,target) {
   try {await navigator.clipboard.writeText(code); notice('Room code copied. Share it with your friends.');}
   catch {
@@ -282,33 +376,72 @@ const modules=new Map();
 async function renderRoom(s,phaseChanged,turnChanged) {
   const g=games[s.game];
   if(!g) throw new Error('Unknown game.');
-  document.title=`${g.title} · ${s.code} — Ruang Papan`;
+  const modeLabel=s.mode==='local'?'Same device':s.mode==='bot'?'Vs. bot':`Game room · ${s.code}`;
+  document.title=`${g.title} · ${modeLabel} — Ruang Papan`;
   const body=el('div',phaseChanged?'room-content room-enter':'room-content'), topline=el('div','room-heading'), heading=el('div');
-  heading.append(el('p','eyebrow overline',s.phase==='waiting'?'Lobby':`Game room · ${s.code}`),el('h1','',g.title));
-  topline.append(heading);
-  if(s.phase!=='playing') topline.append(button('Leave room','btn btn-outline',askLeave));
-  else topline.append(el('span','pill',`Your seat: ${s.players[s.seat].name}`));
+  const controls=el('div','room-tools');
+  heading.append(el('p','eyebrow overline',s.phase==='waiting'?'Lobby':modeLabel),el('h1','',g.title));
+  topline.append(heading,controls);
+  if(s.phase!=='waiting') {
+    const label=el('label','board-theme','Board theme');
+    const theme=options([['dark','Dark'],['light','Light']]); theme.value=boardTheme;
+    theme.onchange=()=>{
+      boardTheme=theme.value; store('localStorage',themeKey,boardTheme);
+      const mount=$('.game-mount',body); if(mount) mount.dataset.theme=boardTheme;
+    };
+    label.append(theme); controls.append(label);
+  }
+  controls.append(button(s.phase==='playing'?'Quit game':'Leave table','btn btn-outline',askLeave));
   body.append(topline);
   if(s.phase==='waiting') renderWaiting(body,s,g);
-  else {
+  else if(s.state.legacy) {
+    const panel=el('div','recover');
+    panel.append(el('p','','This room used the old Monopoly board. Start a new match to play on the classic board.'));
+    if(s.host===s.seat) panel.append(button('Return to lobby','btn btn-plum',()=>command('rematch')));
+    body.append(panel);
+  } else {
     const done=s.phase==='finished', turn=s.state.turn, myTurn=turn===s.seat;
-    const label=done ? s.state.winner===-1?'The game ends in a draw':`${s.players[s.state.winner].name} wins!` : myTurn?'Your turn':`${s.players[turn].name} to play`;
+    const label=done
+      ? s.state.winner===-1?'The game ends in a draw':`${s.players[s.state.winner].name} wins!`
+      : s.mode==='local'?`${s.players[turn].name}’s turn`
+        : myTurn?'Your turn':`${s.players[turn].name}${s.mode==='bot'?' is thinking…':' to play'}`;
     const banner=el('div',`turn-banner ${done?'finished':myTurn?'my-turn':''}`), text=el('div');
     if(turnChanged) banner.classList.add('turn-arrived');
     text.append(el('span','eyebrow',done?'Game result':'Current turn'),el('strong','',label)); banner.append(text);
     if(done) {
-      if(s.host===s.seat) banner.append(button('Play again','btn btn-plum',()=>command('rematch')));
+      if(s.mode || s.host===s.seat) banner.append(button('Play again','btn btn-plum',()=>command('rematch')));
       else banner.append(el('span','muted','Waiting for the host to reopen the lobby.'));
-    }
+    } else if(!s.mode) banner.append(el('span','pill',`Your seat: ${s.players[s.seat].name}`));
     body.append(banner);
-    const mount=el('div','game-mount'); body.append(mount);
+    const mount=el('div','game-mount'); mount.dataset.theme=boardTheme; body.append(mount);
+    if(s.mode==='local' && s.game==='scrabble' && !done && passedSeat!==s.seat) {
+      const pass=button(`Show rack for ${s.players[s.seat].name}`,'btn btn-plum',()=>{
+        if(snapshot!==s) return;
+        passedSeat=s.seat;
+        renderRoom(s,false,false).catch(()=>{signature=''; poll();});
+      });
+      mount.classList.add('handoff');
+      mount.append(el('strong','','Pass the device'),el('p','','Only open the rack when the next player is ready.'),pass);
+      room.replaceChildren(body); pass.focus();
+      return;
+    }
     if(styleGame!==s.game) {
       styleLink?.remove(); styleLink=document.createElement('link'); styleLink.rel='stylesheet'; styleLink.href=`./games/${s.game}.css`; document.head.append(styleLink); styleGame=s.game;
     }
     if(!modules.has(s.game)) modules.set(s.game,import(`./games/${s.game}.js`).catch(err=>{modules.delete(s.game); throw err;}));
     const mod=await modules.get(s.game);
     if(snapshot!==s) return;
-    mod.render(mount,s.state,{renderKey,seat:s.seat,names:s.players.map(p=>p.name),canAct:!done && myTurn,send:action=>snapshot===s && !done && myTurn ? command('act',{action}) : Promise.resolve(false)});
+    let unlock;
+    mod.render(mount,s.state,{
+      renderKey, seat:s.seat, names:s.players.map(p=>p.name), mode:s.mode, canAct:!done && myTurn,
+      send:action=>snapshot===s && !done && myTurn ? command('act',{action}) : Promise.resolve(false),
+      animate:ms=>{
+        animationUntil=Math.max(animationUntil,performance.now()+ms);
+        mount.inert=true; mount.setAttribute('aria-busy','true');
+        clearTimeout(unlock);
+        unlock=setTimeout(()=>{mount.inert=false; mount.removeAttribute('aria-busy');},animationUntil-performance.now());
+      },
+    });
   }
   room.replaceChildren(body);
   if(phaseChanged) {window.scrollTo(0,0); $('#main').focus({preventScroll:true});}

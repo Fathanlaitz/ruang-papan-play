@@ -1,3 +1,51 @@
-.ludo-layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(13rem,1fr);gap:clamp(.8rem,2vw,1.6rem);align-items:start;color:#362d32}.ludo-frame{padding:clamp(.3rem,.95vw,.7rem);border:1px solid #d8cabc;background:#f5eddf;border-radius:1rem}.ludo-frame svg{display:block;width:100%;height:auto;border-radius:.45rem}.ludo-piece{fill:white;font-family:system-ui,sans-serif;font-weight:750;pointer-events:none}.ludo-selectable{cursor:pointer}.ludo-selectable:hover circle:first-of-type{fill:#ffdf65}.ludo-star{fill:#896d40;font:700 .64px system-ui,sans-serif}.ludo-side{min-width:0;overflow-wrap:anywhere}.ludo-side h3,.ludo-side h4{margin:0 0 .55rem}.ludo-eyebrow{font-size:.71rem;font-weight:750;letter-spacing:.14em;color:#825436;margin:.2rem 0 .5rem}.ludo-roll,.ludo-choices{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}.ludo-choices{margin-top:.6rem}.ludo-choices button{padding:.4rem .7rem}.ludo-die{width:3rem;height:3rem;display:grid;place-content:center;font:2.8rem/1 'Segoe UI Symbol',sans-serif;color:#603855}.ludo-toss{animation:ludo-toss .38s ease-out}.ludo-note,.ludo-rules p{font-size:.91rem;line-height:1.5;margin:.65rem 0}.ludo-list{padding:0;margin:.9rem 0 1rem;list-style:none}.ludo-list li{display:flex;align-items:center;gap:.5rem;border-bottom:1px solid #e6dcd2;padding:.38rem 0}.ludo-dot{width:.85rem;height:.85rem;border-radius:50%;flex:none}.ludo-list small{display:block;color:#62565c;font-size:.72rem}.ludo-list strong{margin-left:auto;white-space:nowrap;font-size:.85rem}.ludo-rules{background:#f6f0e7;border-radius:.75rem;padding:.85rem}.ludo-rules p:last-child{margin-bottom:0}@keyframes ludo-toss{from{transform:translateY(-.3rem) rotate(40deg)}to{transform:none}}@media(max-width:700px){.ludo-layout{grid-template-columns:minmax(0,1fr)}}@media(prefers-reduced-motion:reduce){.ludo-toss{animation:none}}
+@import "./dice.css";
+
+.ludo-layout {
+  --ludo-accent: #ecbc8d;
+  --ludo-track: #3b323b;
+  --ludo-grid: #766675;
+  --ludo-safe: #53403e;
+  --ludo-star: #f4ca89;
+  display:grid;
+  grid-template-columns:minmax(0,1.6fr) minmax(13rem,1fr);
+  gap:clamp(.8rem,2vw,1.6rem);
+  align-items:start;
+}
+.game-mount[data-theme="light"] .ludo-layout {
+  --ludo-accent: #825436;
+  --ludo-track: #fffaf1;
+  --ludo-grid: #a09586;
+  --ludo-safe: #efe4cf;
+  --ludo-star: #896d40;
+}
+.ludo-color-0{--ludo-tile:#815145;--ludo-wash:#493333;--ludo-ink:#a24732}
+.ludo-color-1{--ludo-tile:#416d59;--ludo-wash:#2c4440;--ludo-ink:#287657}
+.ludo-color-2{--ludo-tile:#486488;--ludo-wash:#303b53;--ludo-ink:#3b6597}
+.ludo-color-3{--ludo-tile:#876738;--ludo-wash:#4b3e30;--ludo-ink:#8b641e}
+.game-mount[data-theme="light"] .ludo-color-0{--ludo-tile:#d69178;--ludo-wash:#f7e5d6}
+.game-mount[data-theme="light"] .ludo-color-1{--ludo-tile:#86ba9e;--ludo-wash:#e6efdf}
+.game-mount[data-theme="light"] .ludo-color-2{--ludo-tile:#90afcf;--ludo-wash:#e4ecf4}
+.game-mount[data-theme="light"] .ludo-color-3{--ludo-tile:#e1bd74;--ludo-wash:#fbefd4}
+.ludo-frame{padding:clamp(.3rem,.95vw,.7rem);border:1px solid var(--rule);background:var(--bg);border-radius:1rem}
+.ludo-frame svg{display:block;width:100%;height:auto;border-radius:.45rem}
+.ludo-piece{fill:white;font-family:system-ui,sans-serif;font-weight:750;pointer-events:none}
+.ludo-selectable{cursor:pointer}
+.ludo-selectable:hover circle:first-of-type{fill:#ffdf65}
+.ludo-star{fill:var(--ludo-star);font:700 .64px system-ui,sans-serif}
+.ludo-side{min-width:0;overflow-wrap:anywhere}
+.ludo-side h3,.ludo-side h4{margin:0 0 .55rem}
+.ludo-eyebrow{font-size:.71rem;font-weight:750;letter-spacing:.14em;color:var(--ludo-accent);margin:.2rem 0 .5rem}
+.ludo-roll,.ludo-choices{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.ludo-choices{margin-top:.6rem}
+.ludo-choices button{padding:.4rem .7rem}
+.ludo-note,.ludo-rules p{font-size:.91rem;line-height:1.5;margin:.65rem 0}
+.ludo-list{padding:0;margin:.9rem 0 1rem;list-style:none}
+.ludo-list li{display:flex;align-items:center;gap:.5rem;border-bottom:1px solid var(--rule);padding:.38rem 0}
+.ludo-dot{width:.85rem;height:.85rem;border-radius:50%;flex:none;background:var(--ludo-ink)}
+.ludo-list small{display:block;color:var(--board-muted);font-size:.72rem}
+.ludo-list strong{margin-left:auto;white-space:nowrap;font-size:.85rem}
+.ludo-rules{background:var(--surface);border-radius:.75rem;padding:.85rem}
+.ludo-rules p:last-child{margin-bottom:0}
 .ludo-drop-zone{fill:transparent;pointer-events:none}
 .ludo-drop-zone.piece-drop-target{fill:#ffdf6588;stroke:#4d3448;stroke-width:.07}
+@media(max-width:700px){.ludo-layout{grid-template-columns:minmax(0,1fr)}}

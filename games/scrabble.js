@@ -38,7 +38,7 @@ export function render(root, state, ctx) {
   const score = node('ul','sw-scores');
   state.scores.forEach((n,i) => {
     const s = node('li', i === state.turn && state.winner === null ? 'sw-turn' : '');
-    s.append(node('span','',`${names[i]}${i===seat?' (You)':''}`),node('strong','',String(n)));
+    s.append(node('span','',`${names[i]}${i===seat && ctx.mode!=='local'?' (You)':''}`),node('strong','',String(n)));
     if (state.winner !== null) { const a = state.adjustments[i]; s.append(node('small','',`Rack ${a >= 0 ? '+' : ''}${a}`)); }
     score.append(s);
   });
@@ -75,7 +75,7 @@ export function render(root, state, ctx) {
     }
   }
   const status = node('p','sw-status'); status.setAttribute('role','status'); status.setAttribute('aria-live','polite');
-  const hand = node('div','sw-hand'), rackTitle = node('h3','','Your rack');
+  const hand = node('div','sw-hand'), rackTitle = node('h3','',ctx.mode==='local'?`${names[seat]}’s rack`:'Your rack');
   side.append(rackTitle,hand,status);
   side.append(node('p','sw-drag-hint','Drag or select tiles to place them. Drag unplayed tiles to another square or back to the rack.'));
   rack.forEach((face,i) => {

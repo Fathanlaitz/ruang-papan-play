@@ -17,7 +17,8 @@ export function render(root, state, ctx) {
   const panel = el('div', 'chess-panel');
   const caption = el('div', 'chess-caption');
   const status = state.winner === -1 ? `Draw · ${state.reason}` : state.winner !== null ? `${state.reason} · ${ctx.names[state.winner]} wins` : `${state.check ? 'Check! · ' : ''}${state.turn === 0 ? 'White' : 'Black'} to move`;
-  caption.append(el('strong', '', status), el('span', '', ctx.seat === 0 ? 'You: White' : ctx.seat === 1 ? 'You: Black' : 'Spectator'));
+  const color = ctx.seat === 0 ? 'White' : 'Black';
+  caption.append(el('strong', '', status), el('span', '', ctx.mode === 'local' ? `${ctx.names[ctx.seat]}: ${color}` : `You: ${color}`));
   const board = el('div', 'chess-board');
   board.setAttribute('role', 'group');
   board.setAttribute('aria-label', 'Chessboard');

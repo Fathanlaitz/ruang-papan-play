@@ -1,0 +1,30 @@
+.race-die {
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  flex: none;
+  border: 1px solid #c9b59a;
+  border-radius: .72rem;
+  background: #fff6e8;
+  color: #472d38;
+  box-shadow: inset 0 -.21rem #e8d8c4, 0 .12rem .25rem #0004;
+  font: 700 1rem/1 system-ui, sans-serif;
+}
+.race-die svg { width: 100%; height: 100%; fill: currentColor }
+.race-die circle { display: none }
+.race-die[data-face]:not([data-face="1"]) circle:is(:first-child,:last-child),
+.race-die:is([data-face="1"],[data-face="3"],[data-face="5"]) circle:nth-child(4),
+.race-die:is([data-face="4"],[data-face="5"],[data-face="6"]) circle:is(:nth-child(2),:nth-child(6)),
+.race-die[data-face="6"] circle:is(:nth-child(3),:nth-child(5)) { display: inline }
+.race-die-rolling { animation: race-die-tumble ease-in-out both }
+@keyframes race-die-tumble {
+  0% { transform: translateY(0) rotate(-18deg) scale(.87) }
+  25% { transform: translateY(-.37rem) rotate(25deg) scale(.95) }
+  56% { transform: translateY(.06rem) rotate(-14deg) scale(1.03) }
+  80% { transform: translateY(-.12rem) rotate(7deg) }
+  100% { transform: none }
+}
+@media (prefers-reduced-motion: reduce) {
+  .race-die-rolling { animation: none }
+}

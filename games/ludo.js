@@ -1,11 +1,7 @@
 import { bindPieceDrag, motionAllowed } from './drag.js';
+import { drawDie, ROLL_MS, settleAfter } from './dice.js';
 
-const colors = [
-  {name:'Terracotta',tile:'#d69178',ink:'#a24732',wash:'#f7e5d6'},
-  {name:'Green',tile:'#86ba9e',ink:'#287657',wash:'#e6efdf'},
-  {name:'Blue',tile:'#90afcf',ink:'#3b6597',wash:'#e4ecf4'},
-  {name:'Gold',tile:'#e1bd74',ink:'#8b641e',wash:'#fbefd4'},
-];
+const colors = ['Terracotta','Green','Blue','Gold'];
 // Every quadrant uses the same route, rotated clockwise about the centre.
 const quarter = [[1,6],[2,6],[3,6],[4,6],[5,6],[6,5],[6,4],[6,3],[6,2],[6,1],[6,0],[7,0],[8,0]];
 const yard = [[1.55,1.55],[3.45,1.55],[1.55,3.45],[3.45,3.45]];
@@ -42,19 +38,18 @@ function offsets(i,count) {
 }
 function boardAt(parent,state,ctx,animate,onDrop) {
   const board=svg('svg',parent,{viewBox:'-.07 -.07 15.14 15.14',role:'img','aria-label':'Ludo board. Drag a highlighted piece to its destination, tap the piece, or use its numbered button.'});
-  svg('rect',board,{width:15,height:15,fill:'#fffaf1'});
+  svg('rect',board,{width:15,height:15,fill:'var(--ludo-track)'});
   for(let c=0;c<4;c++) {
-    const {ink,tile,wash}=colors[c];
-    const g=svg('g',board,{transform:`rotate(${90*c} 7.5 7.5)`});
-    svg('rect',g,{width:6,height:6,fill:tile});
-    svg('rect',g,{x:.62,y:.62,width:4.76,height:4.76,rx:.45,fill:wash,stroke:ink,'stroke-width':.04});
-    for(const [x,y] of yard) svg('circle',g,{cx:x+.5,cy:y+.5,r:.55,fill:tile,'fill-opacity':.55,stroke:ink,'stroke-width':.03});
-    for(let x=1;x<=5;x++) svg('rect',g,{x,y:7,width:1,height:1,fill:tile,stroke:'#a09586','stroke-width':.03});
-    svg('path',g,{d:'M6 6 L7.5 7.5 L6 9 Z',fill:tile,stroke:'#fffaf1','stroke-width':.06});
+    const g=svg('g',board,{class:`ludo-color-${c}`,transform:`rotate(${90*c} 7.5 7.5)`});
+    svg('rect',g,{width:6,height:6,fill:'var(--ludo-tile)'});
+    svg('rect',g,{x:.62,y:.62,width:4.76,height:4.76,rx:.45,fill:'var(--ludo-wash)',stroke:'var(--ludo-ink)','stroke-width':.04});
+    for(const [x,y] of yard) svg('circle',g,{cx:x+.5,cy:y+.5,r:.55,fill:'var(--ludo-tile)','fill-opacity':.55,stroke:'var(--ludo-ink)','stroke-width':.03});
+    for(let x=1;x<=5;x++) svg('rect',g,{x,y:7,width:1,height:1,fill:'var(--ludo-tile)',stroke:'var(--ludo-grid)','stroke-width':.03});
+    svg('path',g,{d:'M6 6 L7.5 7.5 L6 9 Z',fill:'var(--ludo-tile)',stroke:'var(--ludo-track)','stroke-width':.06});
   }
   track.forEach(([x,y],i)=>{
     const start=i%13===0,star=i%13===8;
-    svg('rect',board,{x,y,width:1,height:1,fill:start?colors[Math.floor(i/13)].tile:star?'#efe4cf':'#fffaf1',stroke:'#a09586','stroke-width':.038});
+    svg('rect',board,{x,y,width:1,height:1,class:start?`ludo-color-${Math.floor(i/13)}`:'',fill:start?'var(--ludo-tile)':star?'var(--ludo-safe)':'var(--ludo-track)',stroke:'var(--ludo-grid)','stroke-width':.038});
     if(star) svg('text',board,{x:x+.5,y:y+.7,class:'ludo-star','text-anchor':'middle'},'✦');
     if(start) svg('path',board,{d:'M-.23 -.16 L.04 -.16 L.04 -.28 L.32 0 L.04 .28 L.04 .16 L-.23 .16 Z',fill:'#fff8eb',transform:`translate(${x+.5} ${y+.5}) rotate(${90*Math.floor(i/13)})`});
   });
@@ -83,10 +78,10 @@ function boardAt(parent,state,ctx,animate,onDrop) {
   for(const items of groups.values()) items.forEach(({seat,piece,pos},i)=>{
     const color=state.colors[seat], [dx,dy,r]=offsets(i,items.length), x=pos[0]+dx+.5,y=pos[1]+dy+.5;
     const active=ctx.canAct && ctx.seat===seat && state.turn===seat && state.choices.includes(piece);
-    const g=svg('g',board,{class:active?'ludo-selectable':'',transform:`translate(${x} ${y})`});
+    const g=svg('g',board,{class:`ludo-color-${color}${active?' ludo-selectable':''}`,transform:`translate(${x} ${y})`});
     svg('title',g,{},`${ctx.names[seat]}, piece ${piece+1}`);
     if(active) svg('circle',g,{r:r*1.21,fill:'#fff1a0',stroke:'#4d3448','stroke-width':.045});
-    svg('circle',g,{r,fill:colors[color].ink,stroke:'#fffdf4','stroke-width':.045});
+    svg('circle',g,{r,fill:'var(--ludo-ink)',stroke:'#fffdf4','stroke-width':.045});
     svg('text',g,{y:r*.43,'text-anchor':'middle',class:'ludo-piece','font-size':r*1.25},String(piece+1));
     if(active) {
       g.onclick=()=>ctx.send({type:'move',piece});
@@ -121,41 +116,60 @@ function describe(last,names) {
 export function render(root,state,ctx) {
   const wrap=el('div',root,'ludo-layout'), frame=el('div',wrap,'ludo-frame');
   const renderKey=ctx.renderKey??root;
-  const key=`${state.rolls}:${state.last?.kind}`,animate=seen.get(renderKey)!==key && motionAllowed();
-  seen.set(renderKey,key);
+  const previous=seen.get(renderKey), last=state.last, canAnimate=motionAllowed();
+  const move=canAnimate && last?.kind==='move' && (state.rolls!==previous?.rolls || previous?.kind!=='move');
+  const startedAt=canAnimate && last && last.kind!=='move'
+    ? previous?.rolls===state.rolls ? previous.startedAt : performance.now()
+    : undefined;
+  seen.set(renderKey,{rolls:state.rolls,kind:last?.kind,startedAt});
+  const deadline=(startedAt??-Infinity)+ROLL_MS, rolling=performance.now()<deadline;
+  frame.inert=rolling;
   const previousDrag=dragged.get(renderKey);
-  const alreadyMoved=state.last?.kind==='move' && previousDrag?.rolls===state.rolls && previousDrag.piece===state.last.piece && state.last.seat===ctx.seat;
-  if(previousDrag && (state.rolls!==previousDrag.rolls || state.last?.kind==='move')) dragged.delete(renderKey);
-  boardAt(frame,state,ctx,animate&&!alreadyMoved,async piece=>{
-    const move={rolls:state.rolls,piece};
-    dragged.set(renderKey,move);
-    if(await ctx.send({type:'move',piece})===false && dragged.get(renderKey)===move) dragged.delete(renderKey);
+  const alreadyMoved=last?.kind==='move' && previousDrag?.rolls===state.rolls && previousDrag.piece===last.piece && last.seat===ctx.seat;
+  if(previousDrag && (state.rolls!==previousDrag.rolls || last?.kind==='move')) dragged.delete(renderKey);
+  boardAt(frame,state,ctx,move&&!alreadyMoved,async piece=>{
+    const pending={rolls:state.rolls,piece};
+    dragged.set(renderKey,pending);
+    if(await ctx.send({type:'move',piece})===false && dragged.get(renderKey)===pending) dragged.delete(renderKey);
   });
   const side=el('div',wrap,'ludo-side');
   el('p',side,'ludo-eyebrow','LUDO · FOUR PIECES');
-  el('h3',side,null,state.winner===null?`${ctx.names[state.turn]} to play`:`${ctx.names[state.winner]} wins!`);
+  const turnLabel=state.winner===null?`${ctx.names[state.turn]} to play`:`${ctx.names[state.winner]} wins!`;
+  const heading=el('h3',side,null,rolling?`${ctx.names[last.seat]}’s roll`:turnLabel);
   const controls=el('div',side,'ludo-roll');
-  const die=el('span',controls,animate&&state.last?.kind!=='move'&&state.last?'ludo-die ludo-toss':'ludo-die',state.last?['⚀','⚁','⚂','⚃','⚄','⚅'][state.last.value-1]:'—'); die.setAttribute('aria-hidden','true');
-  const roll=el('button',controls,null,'Roll die'); roll.type='button';
-  roll.disabled=!ctx.canAct || ctx.seat!==state.turn || state.die!==null || state.winner!==null;
+  drawDie(controls,last?.value,startedAt);
+  const roll=el('button',controls,null,'Roll Dice'); roll.type='button';
+  const canRoll=ctx.canAct && ctx.seat===state.turn && state.die===null && state.winner===null;
+  roll.disabled=!canRoll || rolling;
   roll.onclick=()=>ctx.send({type:'roll'});
+  const pieceButtons=[];
   if(ctx.seat===state.turn && state.choices.length) {
     const choices=el('div',side,'ludo-choices');
     for(const piece of state.choices) {
-      const btn=el('button',choices,null,`Piece ${piece+1}`); btn.type='button'; btn.disabled=!ctx.canAct; btn.onclick=()=>ctx.send({type:'move',piece});
+      const btn=el('button',choices,null,`Piece ${piece+1}`); btn.type='button'; btn.disabled=!ctx.canAct || rolling; btn.onclick=()=>ctx.send({type:'move',piece});
+      pieceButtons.push(btn);
     }
     if(ctx.canAct) el('p',side,'ludo-note','Drag a highlighted piece to its destination, or tap it or its numbered button.');
   }
-  el('p',side,'ludo-note',describe(state.last,ctx.names)).setAttribute('role','status');
+  const result=describe(last,ctx.names);
+  const note=el('p',side,'ludo-note',rolling?'Rolling…':result);
+  note.setAttribute('role','status');
   const list=el('ul',side,'ludo-list');
   state.pieces.forEach((tokens,s)=>{
-    const li=el('li',list), c=colors[state.colors[s]];
-    el('span',li,'ludo-dot').style.background=c.ink;
-    const label=el('span',li,null,ctx.names[s]); el('small',label,null,c.name);
+    const li=el('li',list), color=state.colors[s];
+    el('span',li,`ludo-dot ludo-color-${color}`);
+    const label=el('span',li,null,ctx.names[s]); el('small',label,null,colors[color]);
     el('strong',li,null,`${tokens.filter(p=>p===56).length}/4 home`);
   });
   const rules=el('section',side,'ludo-rules'); el('h4',rules,null,'How to play');
   el('p',rules,null,'Roll a six to bring a piece out onto its arrow square or move a piece on the board six spaces. Every six grants another roll. If you have no legal moves, your turn ends automatically.');
   el('p',rules,null,'Follow the track clockwise. Pieces can share squares and pass one another. Landing on an opponent sends all their pieces on that square back to their yard, except on safe arrow and star squares.');
   el('p',rules,null,'After circling the board, enter your own color lane. Reach the center by exact count; pieces that arrive stay there. The first player to bring all four pieces home wins.');
+  if (rolling) settleAfter(root,ctx,deadline,()=>{
+    frame.inert=false;
+    roll.disabled=!canRoll;
+    for (const btn of pieceButtons) btn.disabled=!ctx.canAct;
+    heading.textContent=turnLabel;
+    note.textContent=result;
+  });
 }

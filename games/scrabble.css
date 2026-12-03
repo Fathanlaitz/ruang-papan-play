@@ -7,3 +7,15 @@
 .sw-game .sw-rack-tile.sw-draggable,.sw-playing .sw-draft .sw-letter{cursor:grab;touch-action:none}
 .sw-game .sw-rack-tile.sw-draggable:active,.sw-playing .sw-draft .sw-letter:active{cursor:grabbing}
 .sw-draft .sw-letter:not(.sw-tile-land){animation:none}
+.game-mount:not([data-theme=light]) .sw-game{--sw-ink:#f5eee8;--sw-plum:#ebbcdf;--sw-line:#66555e;--sw-paper:#30262e}
+.game-mount:not([data-theme=light]) .sw-viewport{background:#29212a;border-color:#705c67;scrollbar-color:#9b7b91 #332833}
+.game-mount:not([data-theme=light]) .sw-board th,.game-mount:not([data-theme=light]) .sw-meta span,.game-mount:not([data-theme=light]) .sw-note,.game-mount:not([data-theme=light]) .sw-drag-hint,.game-mount:not([data-theme=light]) .sw-scores small{color:var(--board-muted)}
+.game-mount:not([data-theme=light]) .sw-cell{background:#483b40;color:#f5e6d8}
+.game-mount:not([data-theme=light]) .sw-dl{background:#375856;color:#e1f3ea}
+.game-mount:not([data-theme=light]) .sw-tl{background:#265c50;color:#e1f3ea}
+.game-mount:not([data-theme=light]) .sw-dw{background:#734a59;color:#ffebeb}
+.game-mount:not([data-theme=light]) .sw-tw{background:#8f4849;color:#fff2e7}
+.game-mount:not([data-theme=light]) .sw-target{background:#724e6e}
+.game-mount:not([data-theme=light]) .sw-filled{background:transparent}
+.game-mount:not([data-theme=light]) .sw-field select,.game-mount:not([data-theme=light]) .sw-actions button{background:var(--bg)}
+.game-mount:not([data-theme=light]) .sw-actions .sw-primary{background:#68425d}
