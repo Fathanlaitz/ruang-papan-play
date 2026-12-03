@@ -150,15 +150,15 @@ function chooseGame(id) {
   }
   dialogInner.append(modes); modes.firstChild.focus();
 }
-async function loadLocalEngine() {
+async function loadEngine(module) {
   let timer;
   try {
     return await Promise.race([
-      import('./runtime/local.js?v=4db565a307d8'),
-      new Promise((_, reject)=>{timer=setTimeout(reject,12000);})
+      module,
+      new Promise((_, reject)=>{timer=setTimeout(()=>reject(new Error('Game loader timed out.')),12000);})
     ]);
-  } catch {
-    throw new Error('Could not load the game. Check your connection, then reload the page and try again.');
+  } catch(error) {
+    throw new Error('Could not load the game. Check your connection, then reload the page and try again.', {cause:error});
   } finally {clearTimeout(timer);}
 }
 function localEntry(id,mode) {
@@ -193,7 +193,7 @@ function localEntry(id,mode) {
     for(const control of form.elements) control.disabled=true;
     start.textContent='Starting game…';
     try {
-      const {createMatch}=await loadLocalEngine();
+      const {createMatch}=await loadEngine(import('./runtime/local.js?v=4db565a307d8'));
       const local=createMatch(id,mode,players,difficulty?.value);
       store('localStorage',nameKey,players[0]); dialog.close(); connect({local});
     } catch(err) {
@@ -217,17 +217,26 @@ function entry(mode,id) {
   }
   const error=el('p','form-error'); error.setAttribute('role','alert'); error.hidden=true;
   const submit=el('button','btn btn-plum wide',creating?'Create room':'Join room'); submit.type='submit';
-  f.append(error,submit); dialogInner.append(f); (name.value && code?code:name).focus();
+  const local=button(creating?'Play on this device':'Choose a local game','btn btn-outline wide',()=>{
+    if(creating) localEntry(id,'local');
+    else {dialog.close(); $('#koleksi').scrollIntoView();}
+  });
+  local.hidden=true;
+  f.append(error,submit,local); dialogInner.append(f); (name.value && code?code:name).focus();
   f.onsubmit=async e=>{
     e.preventDefault(); if(entryBusy) return;
     const clean=name.value.trim();
     if(!clean) {error.textContent='Enter your player name first.'; error.hidden=false; name.focus(); return;}
     entryBusy=true; const close=$('.dialog-close',dialogInner); close.disabled=submit.disabled=true;
     submit.textContent=creating?'Creating room…':'Connecting…'; error.hidden=true;
+    local.hidden=true;
     try {
       const s=await api(mode,creating?{game:id,name:clean}:{code:code.value.trim().toUpperCase(),name:clean});
       store('localStorage',nameKey,clean); dialog.close(); connect(s);
-    } catch(err) {error.textContent=err.message; error.hidden=false;}
+    } catch(err) {
+      error.textContent=err.message; error.hidden=false;
+      local.hidden=false;
+    }
     finally {entryBusy=false; close.disabled=submit.disabled=false; submit.textContent=creating?'Create room':'Join room';}
   };
 }
@@ -241,7 +250,7 @@ async function api(op,data,session) {
     }
     return session.local.request(op,data);
   }
-  if(pagesMode) return (await import('./runtime/online.js?v=57c0fd82de7e')).api(op,data,session);
+  if(pagesMode) return (await loadEngine(import('./runtime/online.js?v=04e14a14a260'))).api(op,data,session);
   const headers={}; if(session) headers.Authorization=`Bearer ${session.token}`;
   const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),10000);
   try {
@@ -253,7 +262,7 @@ async function api(op,data,session) {
     return json;
   } catch(err) {
     if(err.status) throw err;
-    throw new Error('Could not connect. Check your connection and try again.');
+    throw Object.assign(new Error('Could not connect. Check your connection and try again.', {cause:err}),{status:503});
   } finally {clearTimeout(timer);}
 }
 let session=null, snapshot=null, signature='', pollTimer, readId=0, actionBusy=false, offline=false;
@@ -268,11 +277,11 @@ function roomMode(on) {
   home.hidden=on; room.hidden=!on; $('#header-join').hidden=on; $('#room-badge').hidden=!on; $('#nav-collection').hidden=on;
 }
 $('#brand').onclick=e=>{e.preventDefault(); window.scrollTo({top:0,behavior:'instant'});};
-function disconnect() {
+function disconnect(forget = true) {
   const old=session; session=null; readId++; actionBusy=false; clearTimeout(pollTimer);
   if(dialog.open) dialog.close();
   if(!old.local) {
-    if(saved('localStorage')?.token===old.token) store('localStorage',activeKey,null);
+    if(forget && saved('localStorage')?.token===old.token) store('localStorage',activeKey,null);
     store('sessionStorage',activeKey,null);
   }
   signature=''; snapshot=null; offline=false;
@@ -287,7 +296,10 @@ function connect(s) {
   renderKey={}; passedSeat=null; animationUntil=0;
   $('#room-badge').textContent=s.local?'Table active':'Room active';
   offline=false; signature=''; snapshot=null; actionBusy=false; roomMode(true); window.scrollTo(0,0);
-  const loading=el('div','recover room-loading',s.local?'Setting up the board…':'Opening room…'); loading.setAttribute('role','status');
+  const loading=el('div','recover room-loading');
+  const status=el('p','',s.local?'Setting up the board…':'Opening room…'); status.setAttribute('role','status');
+  loading.append(status);
+  if(!s.local) loading.append(button('Back to games','text-button',()=>disconnect(false)));
   room.replaceChildren(loading); poll();
 }
 async function poll() {
@@ -315,8 +327,11 @@ async function poll() {
     if(err.status===401 || err.status===404) {disconnect(); notice(err.message); return;}
     offline=true;
     if(!$('#connection-note')) {
-      const panel=el('div','connection-note'); panel.id='connection-note'; panel.setAttribute('role','status');
-      panel.append(el('span','',s.local?err.message:`${err.message} Your session is still saved.`),button('Try again','text-button',poll)); room.prepend(panel);
+      const panel=el('div','connection-note'); panel.id='connection-note';
+      const message=el('span','',s.local?err.message:`${err.message} Your session is still saved.`); message.setAttribute('role','status');
+      panel.append(message,button('Try again','text-button',poll));
+      if(!s.local && !snapshot) panel.append(button('Back to games','text-button',()=>disconnect(false)));
+      if(snapshot) room.prepend(panel); else room.replaceChildren(panel);
     }
   } finally {
     if(ticket===readId && session===s) {
@@ -338,7 +353,14 @@ async function command(op,extra={}) {
       if(op==='leave' && session===s) {disconnect(); notice('You left the room.');}
     }
     return true;
-  } catch(err) {notice(err.message); return false;}
+  } catch(err) {
+    if(op==='leave' && session===s && (offline || [401,404,503,504].includes(err.status))) {
+      disconnect();
+      notice('You’re back at the game collection. The online room could not be notified.');
+      return true;
+    }
+    notice(err.message); return false;
+  }
   finally {
     if(session===s) {actionBusy=false; await poll();}
     if(busyArea) {busyArea.inert=false; busyArea.removeAttribute('aria-busy');}
