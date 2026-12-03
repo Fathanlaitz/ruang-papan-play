@@ -1,3 +1,5 @@
+import { bindPieceDrag, motionAllowed } from './drag.js';
+
 const colors = [
   {name:'Terracotta',tile:'#d69178',ink:'#a24732',wash:'#f7e5d6'},
   {name:'Green',tile:'#86ba9e',ink:'#287657',wash:'#e6efdf'},
@@ -8,6 +10,8 @@ const colors = [
 const quarter = [[1,6],[2,6],[3,6],[4,6],[5,6],[6,5],[6,4],[6,3],[6,2],[6,1],[6,0],[7,0],[8,0]];
 const yard = [[1.55,1.55],[3.45,1.55],[1.55,3.45],[3.45,3.45]];
 const seen = new WeakMap();
+const dragged = new WeakMap();
+const destination = (from,die)=>from===-1?0:from+die;
 function rotate(x,y,n) {
   if(n===1) return [14-y,x]; if(n===2) return [14-x,14-y];
   if(n===3) return [y,14-x]; return [x,y];
@@ -36,8 +40,8 @@ function offsets(i,count) {
   const width=Math.min(count-row*cols,cols), spacing=.9/cols;
   return [(i%cols-(width-1)/2)*spacing,(row-(rows-1)/2)*spacing,spacing*.49];
 }
-function boardAt(parent,state,ctx,animate) {
-  const board=svg('svg',parent,{viewBox:'-.07 -.07 15.14 15.14',role:'img','aria-label':'Ludo board. Select a piece using its numbered button or tap a highlighted piece.'});
+function boardAt(parent,state,ctx,animate,onDrop) {
+  const board=svg('svg',parent,{viewBox:'-.07 -.07 15.14 15.14',role:'img','aria-label':'Ludo board. Drag a highlighted piece to its destination, tap the piece, or use its numbered button.'});
   svg('rect',board,{width:15,height:15,fill:'#fffaf1'});
   for(let c=0;c<4;c++) {
     const {ink,tile,wash}=colors[c];
@@ -54,6 +58,21 @@ function boardAt(parent,state,ctx,animate) {
     if(star) svg('text',board,{x:x+.5,y:y+.7,class:'ludo-star','text-anchor':'middle'},'✦');
     if(start) svg('path',board,{d:'M-.23 -.16 L.04 -.16 L.04 -.28 L.32 0 L.04 .28 L.04 .16 L-.23 .16 Z',fill:'#fff8eb',transform:`translate(${x+.5} ${y+.5}) rotate(${90*Math.floor(i/13)})`});
   });
+  const targets=new Map();
+  const turn=state.turn, color=state.colors[turn];
+  if(ctx.canAct && ctx.seat===turn) {
+    for(const piece of state.choices) {
+      const to=destination(state.pieces[turn][piece],state.die);
+      if(!targets.has(to)) {
+        const [x,y]=cell(color,to,piece);
+        const attrs={class:'ludo-drop-zone','aria-hidden':'true'};
+        const target=to===56
+          ?svg('path',board,{...attrs,d:'M6 6 L7.5 7.5 L6 9 Z',transform:`rotate(${90*color} 7.5 7.5)`})
+          :svg('rect',board,{...attrs,x,y,width:1,height:1});
+        targets.set(to,target);
+      }
+    }
+  }
   const groups=new Map();
   state.pieces.forEach((tokens,seat)=>tokens.forEach((p,piece)=>{
     const pos=cell(state.colors[seat],p,piece),key=pos.join(',');
@@ -69,7 +88,18 @@ function boardAt(parent,state,ctx,animate) {
     if(active) svg('circle',g,{r:r*1.21,fill:'#fff1a0',stroke:'#4d3448','stroke-width':.045});
     svg('circle',g,{r,fill:colors[color].ink,stroke:'#fffdf4','stroke-width':.045});
     svg('text',g,{y:r*.43,'text-anchor':'middle',class:'ludo-piece','font-size':r*1.25},String(piece+1));
-    if(active) g.onclick=()=>ctx.send({type:'move',piece});
+    if(active) {
+      g.onclick=()=>ctx.send({type:'move',piece});
+      const target=targets.get(destination(state.pieces[seat][piece],state.die));
+      bindPieceDrag(g,{
+        target:(hit,event)=>{
+          if(!board.contains(hit)) return null;
+          const matrix=target.getScreenCTM();
+          return matrix && target.isPointInFill(new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse()))?target:null;
+        },
+        drop:()=>onDrop(piece)
+      });
+    }
     if(animate && last?.kind==='move' && last.seat===seat && last.piece===piece) {
       const points=[];
       for(let p=last.from;p<=last.to;p++) {
@@ -90,9 +120,17 @@ function describe(last,names) {
 }
 export function render(root,state,ctx) {
   const wrap=el('div',root,'ludo-layout'), frame=el('div',wrap,'ludo-frame');
-  const key=`${state.rolls}:${state.last?.kind}`,animate=seen.get(root)!==key && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  seen.set(root,key);
-  boardAt(frame,state,ctx,animate);
+  const renderKey=ctx.renderKey??root;
+  const key=`${state.rolls}:${state.last?.kind}`,animate=seen.get(renderKey)!==key && motionAllowed();
+  seen.set(renderKey,key);
+  const previousDrag=dragged.get(renderKey);
+  const alreadyMoved=state.last?.kind==='move' && previousDrag?.rolls===state.rolls && previousDrag.piece===state.last.piece && state.last.seat===ctx.seat;
+  if(previousDrag && (state.rolls!==previousDrag.rolls || state.last?.kind==='move')) dragged.delete(renderKey);
+  boardAt(frame,state,ctx,animate&&!alreadyMoved,async piece=>{
+    const move={rolls:state.rolls,piece};
+    dragged.set(renderKey,move);
+    if(await ctx.send({type:'move',piece})===false && dragged.get(renderKey)===move) dragged.delete(renderKey);
+  });
   const side=el('div',wrap,'ludo-side');
   el('p',side,'ludo-eyebrow','LUDO · FOUR PIECES');
   el('h3',side,null,state.winner===null?`${ctx.names[state.turn]} to play`:`${ctx.names[state.winner]} wins!`);
@@ -106,6 +144,7 @@ export function render(root,state,ctx) {
     for(const piece of state.choices) {
       const btn=el('button',choices,null,`Piece ${piece+1}`); btn.type='button'; btn.disabled=!ctx.canAct; btn.onclick=()=>ctx.send({type:'move',piece});
     }
+    if(ctx.canAct) el('p',side,'ludo-note','Drag a highlighted piece to its destination, or tap it or its numbered button.');
   }
   el('p',side,'ludo-note',describe(state.last,ctx.names)).setAttribute('role','status');
   const list=el('ul',side,'ludo-list');

@@ -170,6 +170,7 @@ async function api(op,data,session) {
 }
 let session=null, snapshot=null, signature='', pollTimer, readId=0, actionBusy=false, offline=false;
 let styleLink=null, styleGame=null;
+let renderKey;
 function resumeBanner() {
   const banner=$('#resume'), s=saved('localStorage'); banner.replaceChildren(); banner.hidden=!s;
   if(!s) return;
@@ -183,13 +184,15 @@ function disconnect() {
   const old=session; session=null; readId++; actionBusy=false; clearTimeout(pollTimer);
   if(saved('localStorage')?.token===old?.token) store('localStorage',activeKey,null);
   store('sessionStorage',activeKey,null); signature=''; snapshot=null; offline=false;
-  room.replaceChildren(); roomMode(false); resumeBanner(); document.title='Ruang Papan — Board Game Club';
+  room.replaceChildren(); home.classList.add('page-return'); roomMode(false); resumeBanner(); document.title='Ruang Papan — Board Game Club';
   styleLink?.remove(); styleLink=null; styleGame=null; window.scrollTo(0,0);
 }
 function connect(s) {
   session=s; store('sessionStorage',activeKey,s); store('localStorage',activeKey,s);
+  renderKey={};
   offline=false; signature=''; snapshot=null; actionBusy=false; roomMode(true); window.scrollTo(0,0);
-  room.replaceChildren(el('div','recover','Opening room…')); poll();
+  const loading=el('div','recover room-loading','Opening room…'); loading.setAttribute('role','status');
+  room.replaceChildren(loading); poll();
 }
 async function poll() {
   clearTimeout(pollTimer);
@@ -201,9 +204,12 @@ async function poll() {
     if(offline) {offline=false; $('#connection-note')?.remove(); notice('Reconnected.');}
     const sig=JSON.stringify(next);
     if(sig!==signature) {
-      const changed=next.phase!==snapshot?.phase; snapshot=next; signature=sig;
+      const changed=next.phase!==snapshot?.phase;
+      const turnChanged=!changed && next.state?.turn!==snapshot?.state?.turn;
+      if(changed && next.phase==='playing') renderKey={};
+      snapshot=next; signature=sig;
       if(changed && dialog.open && dialog.dataset.leave==='yes') dialog.close();
-      try {await renderRoom(next,changed);} catch {signature=''; throw new Error('Could not display the board. Try reloading the page.');}
+      try {await renderRoom(next,changed,turnChanged);} catch {signature=''; throw new Error('Could not display the board. Try reloading the page.');}
     }
   } catch(err) {
     if(ticket!==readId || s!==session) return;
@@ -273,11 +279,11 @@ function renderWaiting(body,s,g) {
   party.append(head,list,controls); grid.append(invite,party); body.append(grid);
 }
 const modules=new Map();
-async function renderRoom(s,phaseChanged) {
+async function renderRoom(s,phaseChanged,turnChanged) {
   const g=games[s.game];
   if(!g) throw new Error('Unknown game.');
   document.title=`${g.title} · ${s.code} — Ruang Papan`;
-  const body=el('div','room-content'), topline=el('div','room-heading'), heading=el('div');
+  const body=el('div',phaseChanged?'room-content room-enter':'room-content'), topline=el('div','room-heading'), heading=el('div');
   heading.append(el('p','eyebrow overline',s.phase==='waiting'?'Lobby':`Game room · ${s.code}`),el('h1','',g.title));
   topline.append(heading);
   if(s.phase!=='playing') topline.append(button('Leave room','btn btn-outline',askLeave));
@@ -288,6 +294,7 @@ async function renderRoom(s,phaseChanged) {
     const done=s.phase==='finished', turn=s.state.turn, myTurn=turn===s.seat;
     const label=done ? s.state.winner===-1?'The game ends in a draw':`${s.players[s.state.winner].name} wins!` : myTurn?'Your turn':`${s.players[turn].name} to play`;
     const banner=el('div',`turn-banner ${done?'finished':myTurn?'my-turn':''}`), text=el('div');
+    if(turnChanged) banner.classList.add('turn-arrived');
     text.append(el('span','eyebrow',done?'Game result':'Current turn'),el('strong','',label)); banner.append(text);
     if(done) {
       if(s.host===s.seat) banner.append(button('Play again','btn btn-plum',()=>command('rematch')));
@@ -301,7 +308,7 @@ async function renderRoom(s,phaseChanged) {
     if(!modules.has(s.game)) modules.set(s.game,import(`./games/${s.game}.js`).catch(err=>{modules.delete(s.game); throw err;}));
     const mod=await modules.get(s.game);
     if(snapshot!==s) return;
-    mod.render(mount,s.state,{seat:s.seat,names:s.players.map(p=>p.name),canAct:!done && myTurn,send:action=>snapshot===s && !done && myTurn ? command('act',{action}) : Promise.resolve(false)});
+    mod.render(mount,s.state,{renderKey,seat:s.seat,names:s.players.map(p=>p.name),canAct:!done && myTurn,send:action=>snapshot===s && !done && myTurn ? command('act',{action}) : Promise.resolve(false)});
   }
   room.replaceChildren(body);
   if(phaseChanged) {window.scrollTo(0,0); $('#main').focus({preventScroll:true});}

@@ -1,3 +1,5 @@
+import { bindPieceDrag, motionAllowed } from './drag.js';
+
 const palette = ['#703d69', '#aa512d', '#237570', '#3e60a0'];
 const svgNS = 'http://www.w3.org/2000/svg';
 const seen = new WeakMap();
@@ -51,7 +53,7 @@ function snake(board, a, b) {
   svg('ellipse',{rx:6.5,ry:5,fill:'#347869'},head);
   for(const y of [-2.5,2.5]) svg('circle',{cx:2,cy:y,r:1.1,fill:'white'},head);
 }
-function draw(container, state, ctx, animate) {
+function draw(container, state, ctx, animate, roll) {
   const board = svg('svg',{viewBox:'-2 -2 504 550',role:'img','aria-label':'Snakes and Ladders board, with squares 1 to 100 winding from the bottom left.'},container);
   const colors = ['#f6ecd9','#eadfcb','#f1e7d7','#e5e9d9'];
   for(let n=1;n<=100;n++) {
@@ -71,8 +73,14 @@ function draw(container, state, ctx, animate) {
     svg('title',{},token,`${ctx.names[seat]} · ${n || 'Start'}`);
     svg('circle',{r:8.4,fill:palette[seat],stroke:'white','stroke-width':1.8},token);
     svg('text',{x:0,y:3.6,'text-anchor':'middle',class:'ular-token-label'},token,String(seat+1));
+    if(roll && state.turn===seat) {
+      bindPieceDrag(token,{
+        target:hit=>!roll.disabled && roll.contains(hit)?roll:null,
+        drop:()=>roll.click()
+      });
+    }
     const last=state.last;
-    if(animate && last?.seat===seat && last.from!==n) {
+    if(animate && last?.seat===seat && last.from!==last.landed) {
       const steps=[];
       for(let i=last.from;i<=last.landed;i++) steps.push(position(i,seat));
       if(last.to<last.landed) steps.push(...serpent(position(last.landed,seat),p).filter((_,i)=>i>0 && i%6===0));
@@ -92,17 +100,19 @@ function describe(last,names) {
 export function render(root,state,ctx) {
   const wrap=html('div',root,'ular-layout');
   const frame=html('div',wrap,'ular-board');
-  const animate=seen.get(root)!==state.rolls && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  seen.set(root,state.rolls);
-  draw(frame,state,ctx,animate);
+  const renderKey=ctx.renderKey??root;
+  const animate=seen.get(renderKey)!==state.rolls && motionAllowed();
+  seen.set(renderKey,state.rolls);
   const side=html('div',wrap,'ular-side');
   html('p',side,'ular-eyebrow','SNAKES AND LADDERS · RACE TO 100');
   html('h3',side,null,state.winner===null?`${ctx.names[state.turn]} to play`:`${ctx.names[state.winner]} wins!`);
   const die=html('div',side,'ular-roll');
   html('span',die,animate&&state.last?'ular-die ular-tumble':'ular-die',state.last?['⚀','⚁','⚂','⚃','⚄','⚅'][state.last.value-1]:'—').setAttribute('aria-hidden','true');
-  const roll=html('button',die,null,'Roll die');
+  const roll=html('button',die,null,'Roll dice');
   roll.type='button'; roll.disabled=!ctx.canAct||ctx.seat!==state.turn||state.winner!==null;
   roll.onclick=()=>ctx.send({type:'roll'});
+  if(!roll.disabled) html('p',side,'ular-note','Drag your token onto Roll dice, or press the button.');
+  draw(frame,state,ctx,animate,roll.disabled?null:roll);
   html('p',side,'ular-note',describe(state.last,ctx.names)).setAttribute('role','status');
   const list=html('ul',side,'ular-list');
   state.positions.forEach((n,seat)=>{

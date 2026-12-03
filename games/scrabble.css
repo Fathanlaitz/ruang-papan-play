@@ -3,3 +3,7 @@
 @media(hover:hover){.sw-game .sw-cell:hover{filter:brightness(.94)}.sw-game .sw-rack-tile:not(:disabled):hover{transform:translateY(-3px)}.sw-game .sw-actions button:not(:disabled):hover{filter:brightness(.95)}}
 @keyframes sw-land{from{transform:translateY(-15%) scale(.91);opacity:.5}to{transform:none;opacity:1}}@keyframes sw-settle{from{filter:brightness(1.3);transform:scale(.94)}to{filter:none;transform:none}}
 @media(prefers-reduced-motion:reduce){.sw-game *, .sw-game *::before,.sw-game *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+.sw-drag-hint{margin:.55rem 0;font-size:.78rem;line-height:1.35;color:#62554d}
+.sw-game .sw-rack-tile.sw-draggable,.sw-playing .sw-draft .sw-letter{cursor:grab;touch-action:none}
+.sw-game .sw-rack-tile.sw-draggable:active,.sw-playing .sw-draft .sw-letter:active{cursor:grabbing}
+.sw-draft .sw-letter:not(.sw-tile-land){animation:none}

@@ -23,6 +23,7 @@
 .mn-owner { background:var(--player); color:#fff; border-radius:2px; padding:.12em .32em }
 .mn-pin { border-radius:50%; display:inline-grid; place-items:center; color:white; background:var(--player); font-weight:800; width:1.65em; height:1.65em; font-size:.8rem; line-height:1; flex:none }
 .mn-piece { position:absolute; z-index:3; transform:translate(-50%,-50%); width:4.1%; height:4.1%; font-size:clamp(.43rem,2cqw,1rem); pointer-events:none; border:1px solid #fff7e7; box-shadow:0 1px 2px #40332680 }
+.mn-piece.piece-draggable { pointer-events:auto; border-color:#ffdf65 }
 .mn-sidebar,.mn-below { display:grid; gap:.65rem; min-width:0 }
 .mn-panel,.mn-guide { padding:clamp(.65rem,1.4vw,1rem); background:#fffaf1; border:1px solid var(--mn-line); border-radius:12px; overflow-wrap:anywhere }
 .mn-controls { background:#f6eeed; border-color:#d4c1cc }

@@ -1,4 +1,5 @@
 import { SIZE, CENTER, coordinate, bonus, value } from './scrabble-tiles.js';
+import { bindPieceDrag } from './drag.js';
 
 const labels = { d:'2× letter', t:'3× letter', D:'2× word', T:'3× word' };
 const marks = { d:'DL', t:'TL', D:'DW', T:'TW' };
@@ -29,7 +30,7 @@ export function render(root, state, ctx) {
   const { seat, names, send } = ctx, active = ctx.canAct && state.winner === null && state.turn === seat;
   const { board, rack } = state;
   const key = JSON.stringify([seat, names, state.ply, rack, state.lastCells]);
-  if (!previous || previous.key !== key) previous = { key, drafts: new Map(), selected: null, target: null, blank: '', mode: 'play', swap: new Set(), cursor: CENTER, zoom: false };
+  if (!previous || previous.match !== ctx.renderKey || previous.key !== key) previous = { match: ctx.renderKey, key, drafts: new Map(), selected: null, target: null, blank: '', mode: 'play', swap: new Set(), cursor: CENTER, zoom: false };
   const d = previous;
   const main = node('section','sw-game'); main.setAttribute('aria-label','Scrabble');
   const meta = node('div','sw-meta');
@@ -64,6 +65,7 @@ export function render(root, state, ctx) {
     for (let c=0;c<SIZE;c++) {
       const i = r*SIZE+c, cell = button('',() => clickCell(i),'sw-cell');
       cell.tabIndex = i===d.cursor ? 0 : -1;
+      cell.dataset.cell = i;
       cell.addEventListener('focus',() => moveFocus(i));
       cell.addEventListener('keydown',e => {
         const dest = { ArrowRight: r*SIZE+Math.min(14,c+1), ArrowLeft: r*SIZE+Math.max(0,c-1), ArrowDown: Math.min(14,r+1)*SIZE+c, ArrowUp: Math.max(0,r-1)*SIZE+c, Home:e.ctrlKey ? 0 : r*SIZE, End:e.ctrlKey ? 224 : r*SIZE+14 }[e.key];
@@ -75,9 +77,24 @@ export function render(root, state, ctx) {
   const status = node('p','sw-status'); status.setAttribute('role','status'); status.setAttribute('aria-live','polite');
   const hand = node('div','sw-hand'), rackTitle = node('h3','','Your rack');
   side.append(rackTitle,hand,status);
+  side.append(node('p','sw-drag-hint','Drag or select tiles to place them. Drag unplayed tiles to another square or back to the rack.'));
   rack.forEach((face,i) => {
-    const b=button('',()=>pickTile(i),'sw-rack-tile'); b.append(tile(face));
+    const b=button('',()=>pickTile(i),'sw-rack-tile'), faceEl=tile(face); b.append(faceEl);
     b.setAttribute('aria-label',`Tile ${i+1}: ${describe(face)}`); hand.append(b); rackButtons.push(b);
+    bindPieceDrag(b, {
+      visual: faceEl,
+      enabled: () => playing() && !b.disabled,
+      target: hit => !b.disabled && playing() ? emptyCell(hit) : null,
+      drop: cell => {
+        const dest = Number(cell.dataset.cell);
+        if (b.disabled || !playing() || !isEmpty(dest)) return;
+        if (d.selected !== i) {
+          resetSelection();
+          d.selected = i;
+        }
+        place(dest, true);
+      },
+    });
   });
   const blankField=node('label','sw-field','Letter for blank tile '), select=node('select');
   const placeholder=node('option','','Choose a letter'); placeholder.value=''; select.append(placeholder);
@@ -106,11 +123,23 @@ export function render(root, state, ctx) {
     details.append(log); side.append(details);
   }
   if (state.scoreless && state.winner===null) side.append(node('small','sw-note',`Scoreless turns: ${state.scoreless}/6`));
+  const playing = () => active && d.mode === 'play';
+  const isEmpty = i => !board[i] && !d.drafts.has(i);
+  function emptyCell(hit) {
+    const cell = hit?.closest('.sw-cell');
+    const i = Number(cell?.dataset.cell);
+    return cell && cells[i] === cell && isEmpty(i) ? cell : null;
+  }
+  function recall(i) {
+    d.drafts.delete(i);
+    resetSelection();
+    refresh([i]);
+  }
   function resetSelection() { d.selected=null; d.blank=''; if (d.target !== null) { const old=d.target; d.target=null; paint(old); } }
   function clickCell(i) {
     if (!active || d.mode!=='play') return;
     if (board[i]) { status.textContent=`${coordinate(i)} is occupied: ${describe(board[i])}.`; return; }
-    if (d.drafts.has(i)) { d.drafts.delete(i); resetSelection(); refresh([i]); return; }
+    if (d.drafts.has(i)) return recall(i);
     if (d.selected!==null) { place(i); return; }
     const old=d.target; d.target=old===i ? null : i; refresh([old,i]);
   }
@@ -121,24 +150,48 @@ export function render(root, state, ctx) {
     d.selected=d.selected===index?null:index; d.blank='';
     if (d.target!==null && d.selected!==null) place(d.target); else refresh();
   }
-  function place(i) {
+  function place(i, byDrag = false) {
     if (rack[d.selected]==='?' && !d.blank) { const old=d.target; d.target=i; refresh([old,i]); select.focus(); return; }
     d.drafts.set(i,{ index:d.selected, letter:rack[d.selected]==='?' ? d.blank : '' });
-    resetSelection(); refresh([i]);
+    resetSelection(); refresh([i], byDrag ? null : i);
   }
-  function paint(i) {
+  function paint(i, animate = false) {
     if (i===null) return;
     const cell=cells[i], t=d.drafts.get(i), face=t ? (t.letter?t.letter.toLowerCase():rack[t.index]) : board[i], b=bonus(i);
     cell.className=`sw-cell${tone[b]?' sw-'+tone[b]:''}${d.target===i?' sw-target':''}${t?' sw-draft':''}${face?' sw-filled':''}${state.lastCells.includes(i)?' sw-latest':''}`;
-    cell.replaceChildren(face ? tile(face) : document.createTextNode(i===CENTER?'★':(marks[b]??'')));
+    if (face) {
+      const faceEl = tile(face);
+      if (t) {
+        if (animate) faceEl.classList.add('sw-tile-land');
+        if (active) bindPieceDrag(faceEl, {
+          enabled: () => playing() && d.drafts.get(i) === t,
+          target: hit => playing() && d.drafts.get(i) === t
+            ? (hit?.closest('.sw-hand') === hand ? rackButtons[t.index] : emptyCell(hit)) : null,
+          drop: target => {
+            if (!playing() || d.drafts.get(i) !== t) return;
+            if (target === rackButtons[t.index]) return recall(i);
+            const dest = Number(target.dataset.cell);
+            if (!isEmpty(dest)) return;
+            d.drafts.delete(i);
+            d.drafts.set(dest,t);
+            resetSelection();
+            refresh([i,dest]);
+          },
+        });
+      }
+      cell.replaceChildren(faceEl);
+    } else {
+      cell.textContent = i===CENTER ? '★' : (marks[b]??'');
+    }
     cell.setAttribute('aria-label',`${coordinate(i)}: ${face?describe(face):i===CENTER?'star, 2× word':labels[b]??'empty'}${t?', unplayed, select to recall':''}${d.target===i?', square selected':''}`);
   }
-  function refresh(changed=[]) {
-    for (const i of changed) paint(i);
+  function refresh(changed=[], animate=null) {
+    for (const i of changed) paint(i, i===animate);
     rackButtons.forEach((b,i)=>{
       const used=d.mode==='play' && [...d.drafts.values()].some(t=>t.index===i);
       b.disabled=!active || used || d.mode==='pass'; b.classList.toggle('sw-used',used);
       b.setAttribute('aria-pressed',String(d.mode==='exchange'?d.swap.has(i):d.selected===i));
+      b.classList.toggle('sw-draggable', !b.disabled && d.mode==='play');
     });
     blankField.hidden= !active || d.mode!=='play' || d.selected===null || rack[d.selected]!=='?'; select.value=d.blank;
     const playing=d.mode==='play';
@@ -148,6 +201,7 @@ export function render(root, state, ctx) {
     submit.textContent=d.drafts.size?`Play word (${d.drafts.size})`:'Play word';
     swap.disabled=state.bagCount<7; swap.title=swap.disabled?'At least seven tiles must remain in the bag':'';
     yes.textContent=d.mode==='pass'?'Yes, pass':`Exchange ${d.swap.size} tiles`; yes.disabled=d.mode==='exchange' && !d.swap.size;
+    grid.classList.toggle('sw-playing',active && playing);
     status.textContent = state.winner!==null ? state.reason : !active ? `Waiting for ${names[state.turn]}.` : d.mode==='pass' ? 'Pass this turn without scoring?' : d.mode==='exchange' ? 'Select the tiles to exchange. Exchanging uses your turn.' : !blankField.hidden && !d.blank ? 'Choose a letter for the blank tile.' : d.target!==null ? `Square ${coordinate(d.target)} selected. Choose a tile from your rack.` : d.selected!==null ? 'Choose an empty square on the board.' : d.drafts.size ? `${d.drafts.size} tiles placed. Keep building or play your word.` : !board[CENTER] ? 'Start an English word across the star at H8.' : 'Select a tile and connect your word to the board.';
   }
   cells.forEach((_,i)=>paint(i)); refresh();

@@ -1,3 +1,5 @@
+import { bindPieceDrag, motionAllowed } from './drag.js';
+
 const screens = new WeakMap();
 const letters = 'ABCD';
 const codes = { Groves: 'kebun', Market: 'pasar', Shipyard: 'galangan', Workshops: 'sanggar', Coast: 'pesisir' };
@@ -41,15 +43,17 @@ function card(label) {
 }
 
 export function render(root, s, ctx) {
-  const last = screens.get(root);
+  const renderKey = ctx.renderKey ?? root;
+  const last = screens.get(renderKey);
   const selected = last && last.moves === s.moves ? last.selected : (s.roll ? s.players[s.roll.seat].pos : 0);
   const memory = { moves: s.moves, selected };
-  screens.set(root, memory);
+  screens.set(renderKey, memory);
   const animate = s.moves > 0 && (!last || last.moves !== s.moves);
-  const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const moveTokens = animate && motionAllowed();
   const acting = ctx.canAct && ctx.seat === s.turn && s.winner === null;
   const name = i => ctx.names[i] ?? s.players[i].name;
   const send = type => ctx.send({ type });
+  const roll = acting && s.phase === 'roll' ? button('Roll dice', () => send('roll'), 'mn-primary') : null;
   const shell = el('section', 'mn-game');
   const map = el('div', 'mn-map');
   map.setAttribute('aria-label', 'Trading board with 16 squares. Select a square for details.');
@@ -94,15 +98,23 @@ export function render(root, s, ctx) {
   });
   inspect(selected);
   s.players.forEach((p, seat) => {
-    if (p.out) return;
+    const sailing = moveTokens && s.roll.seat === seat;
+    if (p.out && !sailing) return;
     const token = marker(seat);
     token.classList.add('mn-piece');
     token.setAttribute('aria-label', `${name(seat)}: ${s.board[p.pos].name}`);
     Object.assign(token.style, tokenPoint(p.pos, seat));
     map.append(token);
-    if (animate && !reduced && s.roll.seat === seat && token.animate) {
+    if (roll && seat === s.turn) {
+      bindPieceDrag(token, {
+        target: hit => roll.contains(hit) ? roll : null,
+        drop: () => roll.click()
+      });
+    }
+    if (sailing) {
       const path = Array.from({ length: s.roll.steps + 1 }, (_, k) => tokenPoint((s.roll.from + k) % s.board.length, seat));
-      token.animate(path, { duration: 150 * s.roll.steps, easing: 'ease-in-out' });
+      const voyage = token.animate(path, { duration: 150 * s.roll.steps, easing: 'ease-in-out', fill: 'backwards' });
+      if (p.out) voyage.onfinish = () => token.remove();
     }
   });
 
@@ -117,8 +129,8 @@ export function render(root, s, ctx) {
   const active = s.players[s.turn];
   if (s.winner !== null) controls.append(el('p', '', s.log.at(-1)));
   else if (s.phase === 'roll') {
-    controls.append(el('p', '', acting ? 'Roll the die to sail, or make an offer before you leave.' : 'Waiting for the current merchant to roll.'));
-    if (acting) row.append(button('Roll die', () => send('roll'), 'mn-primary'));
+    controls.append(el('p', '', acting ? 'Drag your token onto Roll dice or press the button. You can also make an offer before you sail.' : 'Waiting for the current merchant to roll.'));
+    if (roll) row.append(roll);
   } else if (s.phase === 'buy') {
     const t = s.board[active.pos];
     controls.append(el('p', '', `${t.name} is unowned. Price: ${t.price} coins. Base rent: ${t.rent}. ${acting ? 'Your' : name(s.turn) + '’s'} cash: ${active.cash}.`));
